@@ -170,6 +170,17 @@ class SK2ProductPurchaseOptionsMessage {
   final String? introductoryOfferEligibilityCompactJWS;
 }
 
+/// The reason that the App Store revoked a transaction.
+/// https://developer.apple.com/documentation/storekit/transaction/revocationreason
+enum SK2RevocationReasonMessage {
+  /// The App Store revoked the transaction because of an issue with the app.
+  developerIssue,
+
+  /// The App Store revoked the transaction for another reason, such as an
+  /// accidental purchase.
+  other,
+}
+
 class SK2TransactionMessage {
   SK2TransactionMessage({
     required this.id,
@@ -183,6 +194,8 @@ class SK2TransactionMessage {
     this.receiptData,
     this.jsonRepresentation,
     required this.status,
+    this.revocationDate,
+    this.revocationReason,
   });
   final int id;
   final int originalId;
@@ -198,6 +211,12 @@ class SK2TransactionMessage {
   /// The status of this purchase transaction.
   /// Set by native side to communicate the result state to Dart layer.
   final SK2PurchaseStatusMessage status;
+
+  /// The date that the App Store revoked the transaction, in seconds since epoch.
+  final double? revocationDate;
+
+  /// The reason that the App Store revoked the transaction.
+  final SK2RevocationReasonMessage? revocationReason;
 }
 
 class SK2ErrorMessage {

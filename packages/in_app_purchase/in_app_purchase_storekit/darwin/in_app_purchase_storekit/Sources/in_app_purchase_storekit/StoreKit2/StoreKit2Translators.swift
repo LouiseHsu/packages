@@ -197,6 +197,20 @@ extension Product.PurchaseResult {
 }
 
 @available(iOS 15.0, macOS 12.0, *)
+extension Transaction.RevocationReason {
+  var convertToPigeon: SK2RevocationReasonMessage {
+    switch self {
+    case .developerIssue:
+      return .developerIssue
+    case .other:
+      return .other
+    default:
+      return .other
+    }
+  }
+}
+
+@available(iOS 15.0, macOS 12.0, *)
 extension Transaction {
   func convertToPigeon(receipt: String?, status: SK2PurchaseStatusMessage) -> SK2TransactionMessage
   {
@@ -210,7 +224,9 @@ extension Transaction {
       appAccountToken: appAccountToken?.uuidString,
       receiptData: receipt,
       jsonRepresentation: String(decoding: jsonRepresentation, as: UTF8.self),
-      status: status
+      status: status,
+      revocationDate: revocationDate.map { $0.timeIntervalSince1970 },
+      revocationReason: revocationReason?.convertToPigeon
     )
   }
 }

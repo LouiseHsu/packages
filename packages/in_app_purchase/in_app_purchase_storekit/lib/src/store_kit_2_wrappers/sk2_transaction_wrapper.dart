@@ -11,6 +11,28 @@ import '../../store_kit_wrappers.dart';
 import '../in_app_purchase_apis.dart';
 import '../sk2_pigeon.g.dart';
 
+/// The reason that the App Store revoked a transaction.
+///
+/// Wrapper around StoreKit2's
+/// [Transaction.RevocationReason](https://developer.apple.com/documentation/storekit/transaction/revocationreason).
+enum SK2RevocationReason {
+  /// The App Store revoked the transaction because of an issue with the app.
+  developerIssue,
+
+  /// The App Store revoked the transaction for another reason, such as an
+  /// accidental purchase.
+  other,
+}
+
+extension on SK2RevocationReasonMessage {
+  SK2RevocationReason convertFromPigeon() {
+    return switch (this) {
+      SK2RevocationReasonMessage.developerIssue => SK2RevocationReason.developerIssue,
+      SK2RevocationReasonMessage.other => SK2RevocationReason.other,
+    };
+  }
+}
+
 /// Dart wrapper around StoreKit2's [Transaction](https://developer.apple.com/documentation/storekit/transaction)
 /// Note that in StoreKit2, a Transaction encompasses the data contained by
 /// SKPayment and SKTransaction in StoreKit1
@@ -29,6 +51,8 @@ class SK2Transaction {
     this.error,
     this.receiptData,
     this.jsonRepresentation,
+    this.revocationDate,
+    this.revocationReason,
   });
 
   /// The unique identifier for the transaction.
@@ -74,6 +98,14 @@ class SK2Transaction {
 
   /// The json representation of a transaction.
   final String? jsonRepresentation;
+
+  /// The date that the App Store revoked the transaction.
+  ///
+  /// Milliseconds since epoch.
+  final String? revocationDate;
+
+  /// The reason that the App Store revoked the transaction.
+  final SK2RevocationReason? revocationReason;
 
   /// Wrapper around [Transaction.finish]
   /// https://developer.apple.com/documentation/storekit/transaction/3749694-finish
@@ -145,6 +177,8 @@ extension on SK2TransactionMessage {
       appAccountToken: appAccountToken,
       receiptData: receiptData,
       jsonRepresentation: jsonRepresentation,
+      revocationDate: _secondsToMillisecondsSinceEpochString(revocationDate),
+      revocationReason: revocationReason?.convertFromPigeon(),
     );
   }
 

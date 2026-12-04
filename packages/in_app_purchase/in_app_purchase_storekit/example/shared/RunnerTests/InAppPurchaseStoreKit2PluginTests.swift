@@ -827,4 +827,61 @@ final class InAppPurchase2PluginTests: XCTestCase {
     waitForExpectations(timeout: 1.0)
   }
 
+  func testRevocationReasonConvertToPigeon() {
+    XCTAssertEqual(
+      Transaction.RevocationReason.developerIssue.convertToPigeon,
+      .developerIssue
+    )
+    XCTAssertEqual(
+      Transaction.RevocationReason.other.convertToPigeon,
+      .other
+    )
+  }
+
+  func testRefundedTransactionExposesRevocationFields() async throws {
+    let purchaseExpectation = self.expectation(description: "Purchase should succeed")
+    let purchaseUpdateExpectation = self.expectation(
+      description: "Purchase transaction update should be received")
+    callback.onUpdateExpectation = purchaseUpdateExpectation
+
+    plugin.purchase(id: "consumable", options: nil) { result in
+      switch result {
+      case .success:
+        purchaseExpectation.fulfill()
+      case .failure(let error):
+        XCTFail("Purchase should NOT fail. Failed with \(error)")
+        purchaseExpectation.fulfill()
+        purchaseUpdateExpectation.fulfill()
+      }
+    }
+    await fulfillment(
+      of: [purchaseExpectation, purchaseUpdateExpectation], timeout: purchaseTimeout)
+
+    XCTAssertNil(callback.lastUpdate.first?.revocationDate)
+    XCTAssertNil(callback.lastUpdate.first?.revocationReason)
+
+    let testTransaction = try XCTUnwrap(session.allTransactions().first)
+    let refundUpdateExpectation = self.expectation(
+      description: "Refund transaction update should be received")
+    callback.onUpdateExpectation = refundUpdateExpectation
+    try session.refundTransaction(identifier: testTransaction.identifier)
+    await fulfillment(of: [refundUpdateExpectation], timeout: purchaseTimeout)
+
+    let transactionsExpectation = self.expectation(
+      description: "Getting transactions should succeed")
+    plugin.transactions { result in
+      switch result {
+      case .success(let transactions):
+        XCTAssertEqual(transactions.count, 1)
+        XCTAssertNotNil(transactions.first?.revocationDate)
+        XCTAssertNotNil(transactions.first?.revocationReason)
+        transactionsExpectation.fulfill()
+      case .failure(let error):
+        XCTFail("Getting transactions should NOT fail. Failed with \(error)")
+        transactionsExpectation.fulfill()
+      }
+    }
+    await fulfillment(of: [transactionsExpectation], timeout: purchaseTimeout)
+  }
+
 }

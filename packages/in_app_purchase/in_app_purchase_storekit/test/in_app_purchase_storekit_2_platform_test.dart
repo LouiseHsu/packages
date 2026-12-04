@@ -765,6 +765,11 @@ void main() {
   });
 
   group('transactions', () {
+    setUp(() async {
+      setInAppPurchaseHostApis(api2: fakeStoreKit2Platform);
+      await InAppPurchaseStoreKitPlatform.enableStoreKit2();
+    });
+
     test('should return transactions', () async {
       final List<SK2Transaction> transactions = await SK2Transaction.transactions();
 
@@ -772,6 +777,77 @@ void main() {
       expect(transactions.first.id, '123');
       expect(transactions.first.productId, 'product_id');
       expect(transactions.first.quantity, 2);
+      expect(transactions.first.revocationDate, isNull);
+      expect(transactions.first.revocationReason, isNull);
+    });
+
+    test('should expose revocationDate and revocationReason for developerIssue', () async {
+      fakeStoreKit2Platform.transactionsList = <SK2TransactionMessage>[
+        SK2TransactionMessage(
+          id: 124,
+          originalId: 124,
+          productId: 'product_id',
+          purchaseDate: 123123.121,
+          status: SK2PurchaseStatusMessage.purchased,
+          revocationDate: 456456.789,
+          revocationReason: SK2RevocationReasonMessage.developerIssue,
+        ),
+      ];
+
+      final List<SK2Transaction> transactions = await SK2Transaction.transactions();
+
+      expect(transactions, hasLength(1));
+      expect(transactions.first.revocationDate, (456456.789 * 1000).round().toString());
+      expect(transactions.first.revocationReason, SK2RevocationReason.developerIssue);
+    });
+
+    test('should expose revocationDate and revocationReason for other', () async {
+      fakeStoreKit2Platform.transactionsList = <SK2TransactionMessage>[
+        SK2TransactionMessage(
+          id: 125,
+          originalId: 125,
+          productId: 'product_id',
+          purchaseDate: 123123.121,
+          status: SK2PurchaseStatusMessage.purchased,
+          revocationDate: 789789.123,
+          revocationReason: SK2RevocationReasonMessage.other,
+        ),
+      ];
+
+      final List<SK2Transaction> transactions = await SK2Transaction.transactions();
+
+      expect(transactions, hasLength(1));
+      expect(transactions.first.revocationDate, (789789.123 * 1000).round().toString());
+      expect(transactions.first.revocationReason, SK2RevocationReason.other);
+    });
+
+    test('should expose revocation fields on SK2PurchaseDetails via purchaseStream', () async {
+      final completer = Completer<List<PurchaseDetails>>();
+      late final StreamSubscription<List<PurchaseDetails>> subscription;
+      subscription = iapStoreKitPlatform.purchaseStream.listen((List<PurchaseDetails> details) {
+        completer.complete(details);
+        subscription.cancel();
+      });
+
+      InAppPurchaseStoreKitPlatform.sk2TransactionObserver
+          .onTransactionsUpdated(<SK2TransactionMessage>[
+            SK2TransactionMessage(
+              id: 126,
+              originalId: 126,
+              productId: 'product_id',
+              purchaseDate: 123123.121,
+              status: SK2PurchaseStatusMessage.purchased,
+              revocationDate: 654321.5,
+              revocationReason: SK2RevocationReasonMessage.developerIssue,
+            ),
+          ]);
+
+      final List<PurchaseDetails> result = await completer.future;
+      expect(result, hasLength(1));
+      final sk2Details = result.first as SK2PurchaseDetails;
+      expect(sk2Details.sk2Transaction, isNotNull);
+      expect(sk2Details.sk2Transaction!.revocationDate, (654321.5 * 1000).round().toString());
+      expect(sk2Details.sk2Transaction!.revocationReason, SK2RevocationReason.developerIssue);
     });
   });
 
